@@ -11,13 +11,27 @@ you face; N is bright cyan).
   raises the models 3 units so they're clipped away entirely.
 - **Ring**: 2D, drawn by the script, in the Remaster's copper style.
 
-## Build
-`./build.sh install` (`REBUILD_GEM=1` to remake the gem models). Needs Python 3 + Pillow, Wine,
+## Download & install
+1. Download **TDS-HUD-v<version>.zip** from [Releases](https://github.com/dunjeon/thief-remastered-tdshud/releases/latest) and unzip it anywhere.
+2. Quit the game, then run the installer:
+   - **Windows:** double-click `INSTALL.bat`
+   - **Linux / Steam Deck:** run `./install_linux.sh`
+3. Done. It finds the game through Steam, copies `tdshud.kpf` into the game's `mods` folder and adds
+   it to `mod_path` in `cam_mod.ini` **at the front**, so it loads before the game's own `thiefee` (backup kept as `cam_mod.ini.bak-tdshud`).
+
+To remove it: `UNINSTALL.bat` / `./uninstall_linux.sh`. Manual steps are in the zip's `INSTALL.txt`.
+Also on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3852616674) (the game
+can't load Workshop mods yet, so the Workshop page explains how to copy the file in by hand).
+
+## Building from source
+Linux only: `./build.sh install` (`REBUILD_GEM=1` to remake the gem models); `./release.sh` makes the
+release zip in `dist/` (packs `src/` only, no art rebuild). Needs Python 3 + Pillow, Wine,
 Thief: Deadly Shadows (copper grain texture) and the GOG Thief Gold folder ("3ds to bin" Workshop
 tools BintoE.exe / BSP.exe). Game files are read at build time; nothing from them is kept in src
 except the converted gem models.
 
 ## Files
+- `release/installer/`: `install.ps1` (Windows, run by INSTALL.bat) and `install.py` (Linux), same logic.
 - `tools/make_gem_models.py`: stock UICRY*.bin -> BintoE -> scale/raise points -> BSP -> fix up.
   Gotchas: BSP drops a material line with `TRANSP 100` (removed, stock trans/illum/flags are
   patched back in afterwards); BintoE numbers polygon materials from 0 but BSP wants 1-based;
@@ -31,7 +45,7 @@ except the converted gem models.
   (`ND.g_PlayerCore.AddHandler`), falls back to its own `IDarkOverlayHandler`.
 - `src/dbmods/tdshud.dml`: puts `TdsHudPlayer` on `Avatar` so registration happens when scripts begin.
 
-## Install notes
+## Install notes (by hand)
 `mod_path` in `Saved Games/Nightdive Studios/Thief Remastered/cam_mod.ini` must list
 `kpf:/mods/tdshud` BEFORE `kpf:/mods/thiefee` (earlier = higher priority) so our gem models win.
 
