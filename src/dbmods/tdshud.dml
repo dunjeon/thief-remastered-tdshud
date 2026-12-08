@@ -1,0 +1,17 @@
+DML1
+
+// TDS HUD: registers the light gem + compass overlay when the player's scripts start.
+// Script: sq_scripts/tdshud.nut
+
+#script "Squirrel"
+
+CreateArch "MetaProperty" "TdsHudPlayerScript"
+{
+   +ObjProp "Scripts"
+   {
+      "Script 0" "TdsHudPlayer"
+      "Don't Inherit" FALSE
+   }
+}
+
++MetaProp "Avatar" "TdsHudPlayerScript"

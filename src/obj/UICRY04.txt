@@ -1,0 +1,7 @@
+return {
+	["name"] = "UICRY04",
+	["bbox"] = vector(0.010331000201404095,1.311028003692627,0.44398701190948486),
+	["path"] = "/objects/equipment/gem.blend",
+	["shapekeys"] = [
+	],
+}

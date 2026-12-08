@@ -1,0 +1,20 @@
+TDS HUD - Light Gem Compass (Thief: The Dark Project Remastered)
+by Athlon-x64
+
+Deadly Shadows-style HUD: the light gem sits inside a turning compass ring at
+the bottom centre of the screen. The letter at the front is the way you face;
+N is bright cyan.
+
+INSTALL
+1. Copy mods/tdshud.kpf into the game's mods folder:
+     ...\steamapps\common\Thief The Dark Project Remastered\mods\
+2. Close the game and open cam_mod.ini:
+     Windows: %USERPROFILE%\Saved Games\Nightdive Studios\Thief Remastered\cam_mod.ini
+     Linux/Steam Deck (Proton): steamapps/compatdata/4200960/pfx/drive_c/users/steamuser/
+       Saved Games/Nightdive Studios/Thief Remastered/cam_mod.ini
+3. Put kpf:/mods/tdshud at the START of the mod_path line (it must load
+   BEFORE thiefee, so the Mods menu alone can't order it), e.g.
+     mod_path kpf:/mods/tdshud+kpf:/mods/t1rsfx+kpf:/mods/thiefee+kpf:/mods/t1fixed
+
+UPDATE: copy the new tdshud.kpf over the old one.
+REMOVE: take kpf:/mods/tdshud+ out of mod_path, then delete tdshud.kpf.
