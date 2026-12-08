@@ -64,3 +64,6 @@ except the converted gem models.
 - v0.9 (2026-12-07): north fixed: TDSHUD_NORTH_FACING 90 -> 180 (world -X), matching the stock compass red point (was 90 degrees off). Verified in game against the stock compass (straight ahead and 90 degrees turned).
 - 2026-12-07: v0.9 uploaded to the Workshop; description now says the compass is verified. Fan mission
   Compass Offsets checked (all 0), `tools/compass_offset.py` added.
+
+## License
+MIT, see [LICENSE](LICENSE).
