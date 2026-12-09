@@ -144,7 +144,7 @@ def stock_glass_frames():
     """The 16 glass panels from the Remaster's stock gem atlas, darkest first."""
     dds = kpf_bytes(f'{GAME}/mods/thiefee.kpf', 'obj/txt16/ND-lightgem.dds')
     atlas = Image.open(io.BytesIO(dds)).convert('RGBA')
-    cells = [(4, 4 + round(k * 98.2)) for k in range(10)] + [(253, 4 + round(k * 98.2)) for k in range(6)]
+    cells = [(4, 4 + k * 98) for k in range(10)] + [(253, 4 + k * 98) for k in range(6)]
     glass = [atlas.crop((x + 24, y + 22, x + 204, y + 74)) for x, y in cells]   # brightest first
     return glass[::-1]
 
@@ -311,7 +311,7 @@ def stock_gem_preview(index, width, height):
     """A stock gem frame (brightest = 0), for previews only: the game draws the real 3D gem."""
     dds = kpf_bytes(f'{GAME}/mods/thiefee.kpf', 'obj/txt16/ND-lightgem.dds')
     atlas = Image.open(io.BytesIO(dds)).convert('RGBA')
-    cells = [(4, 4 + round(k * 98.2)) for k in range(10)] + [(253, 4 + round(k * 98.2)) for k in range(6)]
+    cells = [(4, 4 + k * 98) for k in range(10)] + [(253, 4 + k * 98) for k in range(6)]
     x, y = cells[index]
     return atlas.crop((x, y, x + 248, y + 92)).resize((width, height), Image.LANCZOS)
 
@@ -325,7 +325,7 @@ def make_stock_gem_frames():
     """
     dds = kpf_bytes(f'{GAME}/mods/thiefee.kpf', 'obj/txt16/ND-lightgem.dds')
     atlas = Image.open(io.BytesIO(dds)).convert('RGBA')
-    cells = [(4, 4 + round(k * 98.2)) for k in range(10)] + [(253, 4 + round(k * 98.2)) for k in range(6)]
+    cells = [(4, 4 + k * 98) for k in range(10)] + [(253, 4 + k * 98) for k in range(6)]
     cw, ch, cut = 243, 89, 19                 # frame inside a cell, corner chamfer (texture px)
     m = Image.new('L', (cw * 4, ch * 4), 0)
     k = cut * 4
