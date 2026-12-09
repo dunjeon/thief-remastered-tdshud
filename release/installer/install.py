@@ -5,14 +5,14 @@
   python3 install.py uninstall [GAME_DIR]
 
 Copies mods/tdshud.kpf into the game's mods folder and adds kpf:/mods/tdshud to the mod_path
-line of cam_mod.ini (at the FRONT, so it loads before thiefee). Same logic as install.ps1 (Windows).
+line of cam_mod.ini (at the end; since v0.11 the order does not matter). Same logic as install.ps1 (Windows).
 Env: CAM_MOD_INI=path overrides where cam_mod.ini is looked for.
 """
 import os, re, shutil, subprocess, sys
 
 MOD = 'tdshud'
 NAME = 'TDS HUD'
-FIRST = True          # True: must load before thiefee, so it goes at the front of mod_path
+FIRST = False         # True would put it at the front of mod_path (needed before v0.11)
 APPID = '4200960'
 GAME = 'Thief The Dark Project Remastered'
 ENTRY = 'kpf:/mods/' + MOD

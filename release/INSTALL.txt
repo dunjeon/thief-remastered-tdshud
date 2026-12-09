@@ -1,17 +1,16 @@
 TDS HUD - Light Gem Compass (Thief: The Dark Project Remastered)
 by Athlon-x64
 
-Deadly Shadows-style HUD: the light gem sits inside a turning compass ring at
-the bottom centre of the screen. The letter at the front is the way you face;
-N is bright cyan.
+Deadly Shadows-style compass: the far half of a copper compass ring arcs over
+the game's own light gem at the bottom centre of the screen and turns as you
+look around. The letter under the pointer is the way you face; N is bright cyan.
 
 INSTALL (quit the game first)
   Windows:            double-click INSTALL.bat
   Linux / Steam Deck: run ./install_linux.sh (needs python3, which SteamOS has)
 
 The installer finds the game through Steam, copies mods/tdshud.kpf into the
-game's mods folder and adds the mod to the mod_path line of cam_mod.ini
-(at the front, so it loads before the game's own thiefee package).
+game's mods folder and adds the mod to the mod_path line of cam_mod.ini.
 A backup is kept as cam_mod.ini.bak-tdshud.
 If the game is not found (e.g. not installed through Steam), drag the game
 folder onto INSTALL.bat, or run ./install_linux.sh "/path/to/game".
@@ -28,6 +27,6 @@ INSTALL BY HAND (if the installer doesn't work for you)
      Linux/Steam Deck (Proton): steamapps/compatdata/4200960/pfx/drive_c/users/steamuser/
        Saved Games/Nightdive Studios/Thief Remastered/cam_mod.ini
    If it isn't there yet, start the game once and quit.
-3. Put kpf:/mods/tdshud+ at the START of the line starting with mod_path
-   (it must load BEFORE thiefee, so the Mods menu alone can't order it), e.g.
-     mod_path kpf:/mods/tdshud+kpf:/mods/t1rsfx+kpf:/mods/thiefee+kpf:/mods/t1fixed
+3. Add +kpf:/mods/tdshud to the end of the line starting with mod_path, e.g.
+     mod_path kpf:/mods/t1rsfx+kpf:/mods/thiefee+kpf:/mods/t1fixed+kpf:/mods/tdshud
+   (or tick it under Extras > Mods > Installed Mods instead; the order doesn't matter).

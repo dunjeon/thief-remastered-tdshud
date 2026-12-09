@@ -278,6 +278,119 @@ def make_compass_frames(grain, font_path):
     return back, front
 
 
+# ---------------------------------------------------------------------------------------------
+# Arc layout (v0.11): the game's own 3D gem stays where it is, and only the far half of a compass
+# ring is drawn over it, its ends coming down beside the gem. The game draws its gem UNDER the
+# script HUD, so the gem's box is left empty.
+ARC_W, ARC_H = 138, 43        # arc frame (output px)
+ACX, ACY = 69, 34             # ring centre inside the arc frame = stock gem centre on screen
+STOCK_GEM_W, STOCK_GEM_H = 70, 24   # stock gem on the canvas (UICRY bbox 1.31 x 0.44 units, ~53 px/unit)
+
+
+def make_arc_frames(grain, font_path, headings=None, out_scale=1.0):
+    """Far half of a compass ring over the stock gem: a copper band (outer lip, dark engraved
+    track, inner lip) whose open middle wraps the gem's top, ends capped beside the gem."""
+    w, h = s(ARC_W), s(ARC_H)
+    cx, cy = s(ACX), s(ACY)
+    orx, ory = s(63), s(28)          # outer edge of the band
+    irx, iry = s(45), s(15)          # inner edge: clears the gem's chamfered top corners
+    lip_o, lip_i = s(2.6), s(1.6)    # copper lips (outer, inner)
+    trx, try_ = (orx + irx) / 2, (ory + iry) / 2     # middle of the track: marks sit here
+    cut_y = cy + s(6)                # ends of the arc, beside the gem
+    big = ImageFont.truetype(font_path, int(s(12.5)))   # same letter sizes as the full ring
+    small = ImageFont.truetype(font_path, int(s(9)))
+
+    def ell(rx, ry):
+        return lambda d: d.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=255)
+
+    def above_cut(m):
+        cutm = mask(w, h, lambda d: d.rectangle((0, 0, w, cut_y), fill=255))
+        return ImageChops.multiply(m, cutm)
+
+    outer = mask(w, h, ell(orx, ory))
+    inner = mask(w, h, ell(irx, iry))
+    band = above_cut(ImageChops.subtract(outer, inner))
+    track = above_cut(ImageChops.subtract(mask(w, h, ell(orx - lip_o, ory - lip_o)),
+                                          mask(w, h, ell(irx + lip_i, iry + lip_i))))
+    # the track stops a little short of the cut so the lips close the ends like a cap
+    track = ImageChops.multiply(track, mask(w, h, lambda d: d.rectangle((0, 0, w, cut_y - s(1.6)), fill=255)))
+    # never cover the gem (the game draws it under the HUD)
+    gem_m = mask(w, h, lambda d: d.rounded_rectangle(
+        (cx - s(STOCK_GEM_W / 2 + 0.5), cy - s(STOCK_GEM_H / 2 + 0.5),
+         cx + s(STOCK_GEM_W / 2 + 0.5), cy + s(STOCK_GEM_H / 2 + 6)), radius=s(5), fill=255))
+    keep = ImageOps.invert(gem_m)
+    band = ImageChops.multiply(band, keep)
+    track = ImageChops.multiply(track, keep)
+
+    body = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    # soft drop shadow so the ring reads on bright, busy walls
+    sh = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    sh.paste(Image.new('RGBA', (w, h), (0, 0, 0, 150)), (0, 0), band)
+    sh = sh.filter(ImageFilter.GaussianBlur(s(1.2)))
+    body.alpha_composite(sh, (0, s(1)))
+    # copper band, lit from above: brighter on the far (top) side
+    metal = copper_texture(grain, w, h, 1.3, 40)
+    light = Image.linear_gradient('L').resize((w, h)).point(lambda v: int(255 - v * 0.35))
+    metal = ImageChops.multiply(metal, Image.merge('RGBA', (light, light, light, Image.new('L', (w, h), 255))))
+    body.paste(metal, (0, 0), band)
+    body = bevel(body, band, (255, 214, 160, 190), (0, 0, 0, 170), s(1.2))
+    # engraved track: dark, with a shadowed top edge and a lit bottom edge (sunk into the metal)
+    body.paste(Image.new('RGBA', (w, h), (18, 20, 16, 255)), (0, 0), track)
+    body = bevel(body, track, (0, 0, 0, 230), (255, 190, 130, 110), s(1.4))
+    body = outline(body, band, s(0.9))
+
+    names = {0: 'N', 90: 'E', 180: 'S', 270: 'W'}
+    frames = []
+    for i in (range(CMP_FRAMES) if headings is None else headings):
+        heading = 360.0 * i / CMP_FRAMES
+        fr = body.copy()
+        marks = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        md = ImageDraw.Draw(marks)
+        for deg in range(0, 360, 15):
+            a = math.radians(deg - heading)       # 0 = straight ahead = far (top) side
+            ca, sa = math.cos(a), math.sin(a)
+            # fade marks out toward the ends of the arc instead of cutting them off
+            vis = min(1.0, max(0.0, (ca + 0.28) / 0.22))   # full strength down to the arc's ends
+            if vis <= 0.0:
+                continue
+            x, y = cx + trx * sa, cy - try_ * ca
+            shadeval = 0.55 + 0.45 * (ca + 1) / 2  # brightest straight ahead
+            if deg in names:
+                fnt = big if (ca > -0.1 or deg == 0) else small
+                col = NORTH if deg == 0 else LETTER
+                col = tuple(int(c * shadeval) for c in col) + (int(255 * vis),)
+                bb = md.textbbox((0, 0), names[deg], font=fnt)
+                tw, th = bb[2] - bb[0], bb[3] - bb[1]
+                lay = Image.new('RGBA', (tw + s(4), th + s(4)), (0, 0, 0, 0))
+                ld = ImageDraw.Draw(lay)
+                ld.text((s(2) - bb[0], s(2) - bb[1] + SS // 2), names[deg], font=fnt, fill=(0, 0, 0, int(230 * vis)))
+                ld.text((s(2) - bb[0], s(2) - bb[1]), names[deg], font=fnt, fill=col)
+                lay = lay.resize((lay.width, max(1, int(lay.height * 0.8))), Image.LANCZOS)
+                marks.alpha_composite(lay, (int(x - lay.width / 2), int(y - lay.height / 2)))
+            else:
+                col = tuple(int(c * shadeval) for c in ramp(215)) + (int(255 * vis),)
+                if deg % 45 == 0:
+                    # tick across the track every 45 degrees, pointing at the centre
+                    ox, oy = sa * (orx - irx) * 0.3, -ca * (ory - iry) * 0.3
+                    md.line([(x - ox, y - oy), (x + ox, y + oy)], fill=col, width=int(s(1.1)))
+                else:
+                    # small notch in between
+                    r = s(0.75)
+                    md.ellipse((x - r * 1.3, y - r, x + r * 1.3, y + r), fill=col)
+        # marks stay inside the track (letters may overlap its edges a little, never the gem)
+        widen = track.filter(ImageFilter.MaxFilter(int(s(1.5)) | 1))
+        marks.putalpha(ImageChops.multiply(marks.getchannel('A'), widen))
+        fr.alpha_composite(marks)
+        # pointer: a small copper jewel above the outer rim, pointing down at the heading
+        top = cy - ory
+        jew = [(cx, top + s(2.6)), (cx - s(4.2), top - s(5.4)), (cx + s(4.2), top - s(5.4))]
+        fr = layer_draw(fr, lambda d: d.polygon(jew, fill=ramp(215) + (255,), outline=OUTLINE))
+        # lit left face of the pointer (a plain bevel, so it doesn't read as a 'T')
+        fr = layer_draw(fr, lambda d: d.polygon([(cx, top + s(1.6)), (cx - s(3.0), top - s(4.6)), (cx, top - s(4.6))],
+                                                fill=ramp(250) + (110,)))
+        frames.append(fr.resize((round(ARC_W * out_scale), round(ARC_H * out_scale)), Image.LANCZOS))
+    return frames
+
 def sheet(frames, cols):
     fw, fh = frames[0].size
     rows = (len(frames) + cols - 1) // cols
@@ -353,33 +466,52 @@ def main():
     os.makedirs(f'{ROOT}/build', exist_ok=True)
     os.makedirs(f'{ROOT}/src/intrface', exist_ok=True)
     # files from earlier versions that must not ship any more
-    for old in ('intrface/tdshud_compass.png',
-                'obj/txt16/ND-lightgem.dds', 'obj/txt16/ND-lightgem.mtl'):
+    olds = ['intrface/tdshud_compass.png', 'intrface/tdshud_gem.png', 'intrface/tdshud_cmp_back.png',
+            'intrface/tdshud_cmp_front.png', 'obj/txt16/ND-lightgem.dds', 'obj/txt16/ND-lightgem.mtl']
+    olds += [f'obj/UICRY{i:02d}.{e}' for i in range(1, 17) for e in ('bin', 'txt')]   # stock gem is back
+    for old in olds:
         if os.path.exists(f'{ROOT}/src/{old}'):
             os.remove(f'{ROOT}/src/{old}')
     font_path = f'{ROOT}/build/MarcellusSC-Regular.ttf'
     with open(font_path, 'wb') as f:
         f.write(kpf_bytes(f'{GAME}/base.kpf', 'fonts/MarcellusSC-Regular.ttf'))
 
-    back, front = make_compass_frames(grain, font_path)
-    gems = make_stock_gem_frames()
-    sheet(gems, 4).save(f'{ROOT}/src/intrface/tdshud_gem.png')
-    sheet(back, 8).save(f'{ROOT}/src/intrface/tdshud_cmp_back.png')
-    sheet(front, 8).save(f'{ROOT}/src/intrface/tdshud_cmp_front.png')
+    arcs = make_arc_frames(grain, font_path)
+    sheet(arcs, 8).save(f'{ROOT}/src/intrface/tdshud_arc.png')
 
-    # preview: ring with a stock gem frame in the middle (roughly where the 3D gem lands)
-    picks = [(15, 0), (8, 8), (3, 20), (0, 40)]
-    gw, gh = 72, 26
-    prev = Image.new('RGBA', (len(picks) * (CMP_W + 12) + 12, CMP_H + 12), (38, 34, 32, 255))
-    for k, (gi, ci) in enumerate(picks):
-        tile_ = back[ci].copy()
-        tile_.alpha_composite(front[ci])
-        tile_.alpha_composite(gems[15 - gi], (CX - GEM_W // 2, CY - GEM_H // 2))
-        prev.alpha_composite(tile_, (12 + k * (CMP_W + 12), 6))
-    prev.save(f'{ROOT}/build/preview.png')
-    prev.resize((int(prev.width * 2.25), int(prev.height * 2.25)), Image.BILINEAR).save(f'{ROOT}/build/preview_screen.png')
-    print(f'compass {CMP_W}x{CMP_H} x{CMP_FRAMES}, centre {CX},{CY}')
+    # previews (Workshop / Mods menu art): the arc over the stock gem's own art at 4 light levels,
+    # rendered at high resolution, transparent background
+    atlas = Image.open(io.BytesIO(kpf_bytes(f'{GAME}/mods/thiefee.kpf', 'obj/txt16/ND-lightgem.dds'))).convert('RGBA')
 
+    def stock_gem(col, k, scale):
+        cw, ch, cut = 242, 94, 19
+        m = Image.new('L', (cw * 4, ch * 4), 0)
+        K, W4, H4 = cut * 4, cw * 4 - 1, ch * 4 - 1
+        ImageDraw.Draw(m).polygon([(K, 0), (W4 - K, 0), (W4, K), (W4, H4 - K), (W4 - K, H4), (K, H4), (0, H4 - K), (0, K)], fill=255)
+        g = atlas.crop((5 + 249 * col, 4 + 98 * k, 5 + 249 * col + cw, 4 + 98 * k + ch))
+        g.putalpha(m.resize((cw, ch), Image.LANCZOS))
+        return g.resize((round(72 * scale), round(26 * scale)), Image.LANCZOS)
+
+    def tile(ci, gem, scale):
+        arc = make_arc_frames(grain, font_path, [ci], scale)[0]
+        t = Image.new('RGBA', arc.size, (0, 0, 0, 0))
+        t.alpha_composite(gem, (round(ACX * scale - gem.width / 2), round(ACY * scale - gem.height / 2)))
+        t.alpha_composite(arc)
+        return t
+
+    levels = [(1, 5), (1, 1), (0, 6), (0, 0)]          # darkest .. brightest (atlas column, row)
+    picks = [0, 8, 20, 40]
+    sc = 2.25 * 2
+    tiles = [tile(ci, stock_gem(c, k, sc), sc) for ci, (c, k) in zip(picks, levels)]
+    strip = Image.new('RGBA', (sum(t.width for t in tiles), tiles[0].height), (0, 0, 0, 0))
+    for n, t in enumerate(tiles):
+        strip.alpha_composite(t, (n * t.width, 0))
+    strip.save(f'{ROOT}/build/preview_tiles.png')
+    tile(56, stock_gem(0, 2, 9.0), 9.0).save(f'{ROOT}/build/preview_hero.png')
+    flat = Image.new('RGBA', strip.size, (38, 34, 32, 255))
+    flat.alpha_composite(strip)
+    flat.save(f'{ROOT}/build/preview_screen.png')
+    print(f'arc {ARC_W}x{ARC_H} x{CMP_FRAMES}, ring centre {ACX},{ACY}')
 
 if __name__ == '__main__':
     main()

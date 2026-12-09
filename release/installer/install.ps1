@@ -3,14 +3,14 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 install   [GAME_DIR]
 #   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 uninstall [GAME_DIR]
 # Copies mods\tdshud.kpf into the game's mods folder and adds kpf:/mods/tdshud to the mod_path
-# line of cam_mod.ini (at the FRONT, so it loads before thiefee). Same logic as install.py (Linux).
+# line of cam_mod.ini (at the end; since v0.11 the order does not matter). Same logic as install.py (Linux).
 # Env: CAM_MOD_INI=path overrides where cam_mod.ini is looked for.
 param([string]$Mode = 'install', [string]$GameDir = '')
 
 $ErrorActionPreference = 'Stop'
 $Mod      = 'tdshud'
 $Name     = 'TDS HUD'
-$First    = $true     # true: must load before thiefee, so it goes at the front of mod_path
+$First    = $false    # true would put it at the front of mod_path (needed before v0.11)
 $GameName = 'Thief The Dark Project Remastered'
 $Entry    = "kpf:/mods/$Mod"
 $Here     = Split-Path -Parent $MyInvocation.MyCommand.Path

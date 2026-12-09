@@ -1,29 +1,25 @@
 // TDS HUD for Thief: The Dark Project Remastered
 //
-// Deadly Shadows layout: the light gem sits in the middle of a compass ring, at the bottom
-// centre of the screen. The ring turns as you look around. The gem uses the Remaster's own gem art.
-// The game's own gem (obj/UICRY01..16.bin) is moved out of its draw box by
-// tools/make_gem_models.py so it doesn't show.
+// Deadly Shadows style compass: the far half of a compass ring arcs over the game's own light gem
+// at the bottom centre of the screen, its ends coming down beside the gem. The ring turns as you
+// look around; the way you face is at the top, under the pointer. The gem itself is the game's own
+// 3D gem, untouched (it's drawn under the script HUD, so the arc leaves its box empty).
 //
-// Art (made by tools/make_art.py): intrface/tdshud_gem.png (16 brightness frames, 4x4 grid,
-// darkest first), tdshud_cmp_back.png and tdshud_cmp_front.png (64 headings each, 8x8 grid):
-// the ring with the marks behind the gem / in front of it.
+// Art (made by tools/make_art.py): intrface/tdshud_arc.png, 64 headings (8x8 grid).
 
 const TDSHUD_DEBUG = 0;
 
-// frame sizes: must match tools/make_art.py
-const TDSHUD_GEM_W = 100;
-const TDSHUD_GEM_H = 37;
-const TDSHUD_GEM_FRAMES = 16;
-const TDSHUD_GEM_COLS = 4;
-const TDSHUD_CMP_W = 150;
-const TDSHUD_CMP_H = 74;
-const TDSHUD_CMP_FRAMES = 64;
-const TDSHUD_CMP_COLS = 8;
-// ring centre inside a frame (the gem's centre goes here)
-const TDSHUD_CMP_CX = 75;
-const TDSHUD_CMP_CY = 35;
-const TDSHUD_BOTTOM_MARGIN = 2;   // gap between the ring and the bottom of the screen (canvas px)
+// frame sizes: must match tools/make_art.py (ARC_W, ARC_H, ACX, ACY)
+const TDSHUD_ARC_W = 138;
+const TDSHUD_ARC_H = 43;
+const TDSHUD_ARC_FRAMES = 64;
+const TDSHUD_ARC_COLS = 8;
+const TDSHUD_ARC_CX = 69;        // ring centre inside a frame: goes on the stock gem's centre
+const TDSHUD_ARC_CY = 34;
+// Stock gem centre on the canvas: horizontally centred, this many canvas px above the bottom.
+const TDSHUD_GEM_FROM_BOTTOM = 16;
+const TDSHUD_GEM_DX = 0;         // fine-tuning (canvas px) if the arc needs nudging onto the gem
+const TDSHUD_GEM_DY = 0;
 
 // Which world direction counts as north. Camera facing is in degrees, 0 = world +X,
 // 90 = world +Y (counter-clockwise). 180 = world -X, which matches the stock compass (red point).
@@ -31,19 +27,10 @@ const TDSHUD_BOTTOM_MARGIN = 2;   // gap between the ring and the bottom of the 
 // script); it's 0 in every mission checked, see tools/compass_offset.py.
 const TDSHUD_NORTH_FACING = 180.0;
 
-// AI_Visibility "Level" that counts as fully lit (top gem frame).
-const TDSHUD_LEVEL_MAX = 100.0;
-
-// Curve from visibility to gem brightness (>1 keeps the gem darker in dim places).
-const TDSHUD_GAMMA = 1.8;
-
 class TdsHud
 {
 	m_name = "TdsHud";
-	m_gemBm = -1;
-	m_level = 0.0;        // smoothed 0..1
-	m_backBm = -1;
-	m_frontBm = -1;
+	m_arcBm = -1;
 	m_lastLog = -100000;
 	m_iw = null;
 	m_ih = null;
@@ -60,17 +47,6 @@ class TdsHud
 			print("[TdsHud] " + s);
 	}
 
-	function Player()
-	{
-		if ("ND" in getroottable() && "g_PlayerCore" in ::ND)
-		{
-			local p = ::ND.g_PlayerCore.GetPlayer();
-			if (p)
-				return p;
-		}
-		return Object.Named("Player");
-	}
-
 	// Overlay canvas size in canvas pixels (853x480 at 16:9; the engine stretches it to the screen).
 	// Note: the EE helper ND.Graphics.CanvasSize() halves this, which is wrong for DrawBitmap.
 	function CanvasSize()
@@ -79,58 +55,29 @@ class TdsHud
 		return vector(m_iw.tointeger(), m_ih.tointeger(), 0);
 	}
 
-	function LoadBitmaps()
-	{
-		if (m_gemBm < 0)
-			m_gemBm = DarkOverlay.GetBitmap("tdshud_gem");
-		if (m_backBm < 0)
-			m_backBm = DarkOverlay.GetBitmap("tdshud_cmp_back");
-		if (m_frontBm < 0)
-			m_frontBm = DarkOverlay.GetBitmap("tdshud_cmp_front");
-	}
-
-	// Called every frame from the HUD draw (via the Remaster's player core, or our own handler).
 	function OnFrameUpdate(deltaTime = 0.0)
 	{
-		LoadBitmaps();
-		if (m_gemBm < 0 || m_backBm < 0 || m_frontBm < 0)
+		if (m_arcBm < 0)
+			m_arcBm = DarkOverlay.GetBitmap("tdshud_arc");
+		if (m_arcBm < 0)
 			return;
 
-		// light level -> gem frame, smoothed a little so it doesn't flicker
-		local raw = 0.0;
-		local player = Player();
-		if (player && Object.Exists(player) && Property.Possessed(player, "AI_Visibility"))
-		{
-			local v = Property.Get(player, "AI_Visibility", "Level");
-			if (v != null)
-				raw = v.tofloat() / TDSHUD_LEVEL_MAX;
-		}
-		if (raw < 0.0) raw = 0.0;
-		if (raw > 1.0) raw = 1.0;
-		m_level += (raw - m_level) * 0.35;
-		local gi = (pow(m_level, TDSHUD_GAMMA) * (TDSHUD_GEM_FRAMES - 1) + 0.5).tointeger();
-
-		// facing -> compass frame
+		// facing -> arc frame
 		local facing = Camera.GetFacing().z.tofloat();
 		local bearing = TDSHUD_NORTH_FACING - facing;
 		while (bearing < 0.0) bearing += 360.0;
 		while (bearing >= 360.0) bearing -= 360.0;
-		local ci = ((bearing / 360.0) * TDSHUD_CMP_FRAMES + 0.5).tointeger() % TDSHUD_CMP_FRAMES;
+		local ci = ((bearing / 360.0) * TDSHUD_ARC_FRAMES + 0.5).tointeger() % TDSHUD_ARC_FRAMES;
 
-		// bottom centre; ring, marks behind the gem, gem, marks in front of it
+		// ring centre on the stock gem's centre
 		local canvas = CanvasSize();
 		local cw = canvas.x.tointeger();
 		local ch = canvas.y.tointeger();
-		local x = (cw - TDSHUD_CMP_W) / 2;
-		local y = ch - TDSHUD_CMP_H - TDSHUD_BOTTOM_MARGIN;
-		local sx = (ci % TDSHUD_CMP_COLS) * TDSHUD_CMP_W;
-		local sy = (ci / TDSHUD_CMP_COLS) * TDSHUD_CMP_H;
-		DarkOverlay.DrawSubBitmap(m_backBm, x, y, sx, sy, TDSHUD_CMP_W, TDSHUD_CMP_H);
-		DarkOverlay.DrawSubBitmap(m_gemBm,
-			x + TDSHUD_CMP_CX - TDSHUD_GEM_W / 2, y + TDSHUD_CMP_CY - TDSHUD_GEM_H / 2,
-			(gi % TDSHUD_GEM_COLS) * TDSHUD_GEM_W, (gi / TDSHUD_GEM_COLS) * TDSHUD_GEM_H,
-			TDSHUD_GEM_W, TDSHUD_GEM_H);
-		DarkOverlay.DrawSubBitmap(m_frontBm, x, y, sx, sy, TDSHUD_CMP_W, TDSHUD_CMP_H);
+		local x = cw / 2 + TDSHUD_GEM_DX - TDSHUD_ARC_CX;
+		local y = ch - TDSHUD_GEM_FROM_BOTTOM + TDSHUD_GEM_DY - TDSHUD_ARC_CY;
+		DarkOverlay.DrawSubBitmap(m_arcBm, x, y,
+			(ci % TDSHUD_ARC_COLS) * TDSHUD_ARC_W, (ci / TDSHUD_ARC_COLS) * TDSHUD_ARC_H,
+			TDSHUD_ARC_W, TDSHUD_ARC_H);
 
 		if (TDSHUD_DEBUG)
 		{
@@ -138,7 +85,7 @@ class TdsHud
 			if (t - m_lastLog > 3000)
 			{
 				m_lastLog = t;
-				Log("canvas " + cw + "x" + ch + ", level " + raw + ", gem frame " + gi + ", facing " + facing + ", bearing " + bearing);
+				Log("canvas " + cw + "x" + ch + ", arc at " + x + "," + y + ", frame " + ci + ", bearing " + bearing);
 			}
 		}
 	}
