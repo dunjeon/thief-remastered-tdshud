@@ -300,7 +300,8 @@ def make_arc_frames(grain, font_path, headings=None, out_scale=1.0):
     irx, iry = s(45), s(15)          # inner edge: clears the gem's chamfered top corners
     lip_o, lip_i = s(2.6), s(1.6)    # copper lips (outer, inner)
     trx, try_ = (orx + irx) / 2, (ory + iry) / 2     # middle of the track: marks sit here
-    cut_y = cy + s(6)                # ends of the arc, beside the gem
+    cut_y = rcy + s(8)               # ends of the arc, beside the gem: the inner edge there is
+                                     # still ~2 px clear of the gem's sides
     big = ImageFont.truetype(font_path, int(s(12.5)))   # same letter sizes as the full ring
     small = ImageFont.truetype(font_path, int(s(9)))
 
@@ -320,8 +321,8 @@ def make_arc_frames(grain, font_path, headings=None, out_scale=1.0):
     track = ImageChops.multiply(track, mask(w, h, lambda d: d.rectangle((0, 0, w, cut_y - s(1.6)), fill=255)))
     # never cover the gem (the game draws it under the HUD)
     gem_m = mask(w, h, lambda d: d.rounded_rectangle(
-        (cx - s(STOCK_GEM_W / 2 + 0.5), cy - s(STOCK_GEM_H / 2 + 0.5),
-         cx + s(STOCK_GEM_W / 2 + 0.5), cy + s(STOCK_GEM_H / 2 + 6)), radius=s(5), fill=255))
+        (cx - s(STOCK_GEM_W / 2 + 1.5), cy - s(STOCK_GEM_H / 2 + 0.5),
+         cx + s(STOCK_GEM_W / 2 + 1.5), cy + s(STOCK_GEM_H / 2 + 6)), radius=s(5), fill=255))
     keep = ImageOps.invert(gem_m)
     band = ImageChops.multiply(band, keep)
     track = ImageChops.multiply(track, keep)

@@ -8,7 +8,7 @@ the letter under the pointer is the way you face (N is bright cyan).
 - **Arc**: 2D, drawn by the script around the gem's top: copper band, engraved track with ticks and
   N/E/S/W, ends beside the gem. The game draws its gem UNDER the script HUD, so the arc leaves the
   gem's box empty.
-- Compact: about 310 x 108 px at 1080p (v0.10's full ring with its own gem was 338 x 166).
+- Compact: about 310 x 100 px at 1080p (v0.10's full ring with its own gem was 338 x 166).
 - Sharp: drawn from a 3x art sheet as a scaled overlay (since v0.12), so it isn't blown up with the
   HUD canvas.
 
@@ -94,6 +94,9 @@ Add `kpf:/mods/tdshud` anywhere on `mod_path` in `Saved Games/Nightdive Studios/
 - v0.12 (2026-12-09): from player feedback: ring raised 5 px so the gem's top corners no longer cut
   into it, and the arc is sharp (3x sheet drawn as a scaled overlay; was upscaled 2.25x at 1080p).
   Checked in game.
+- v0.13 (2026-12-09): the arc's ends overlapped the gem's frame by ~1 screen px at the lower right
+  (the cut-out was 0.5 px narrower than the gem). Ends now stop 3 px sooner and the cut-out is 1 px
+  wider each side; nothing touches the gem. Checked in game.
 
 ## License
 MIT, see [LICENSE](LICENSE). This covers the scripts and tools.
