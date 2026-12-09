@@ -66,6 +66,8 @@ Add `kpf:/mods/tdshud` anywhere on `mod_path` in `Saved Games/Nightdive Studios/
   keeps PNG alpha. It needs `DrawTOverlay`, which thiefee's `ND.PlayerOverlay` doesn't pass on, so the
   mod adds a handler extending it (both handlers run; if ours ever replaced it, ours forwards
   `DrawHUD`). Falls back to plain drawing if the overlay isn't drawn.
+  The game drops overlay items when it rebuilds its UI (menus, other screens): remake them in
+  `OnUIEnterMode` (the handler gets it on every return to the game).
 
 ## Tunables
 `tdshud.nut`: `TDSHUD_NORTH_FACING` (default 180 = world -X, matches the stock compass),
@@ -97,6 +99,9 @@ Add `kpf:/mods/tdshud` anywhere on `mod_path` in `Saved Games/Nightdive Studios/
 - v0.13 (2026-12-09): the arc's ends overlapped the gem's frame by ~1 screen px at the lower right
   (the cut-out was 0.5 px narrower than the gem). Ends now stop 3 px sooner and the cut-out is 1 px
   wider each side; nothing touches the gem. Checked in game.
+- v0.14 (2026-12-09): the HUD vanished after opening a menu or another screen: the game drops
+  overlay items when it rebuilds its UI. The item is now remade on `OnUIEnterMode` and refilled about
+  once a second. Checked in game.
 
 ## License
 MIT, see [LICENSE](LICENSE). This covers the scripts and tools.

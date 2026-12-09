@@ -46,6 +46,7 @@ class TdsHud
 	m_frame = 0;          // counts HUD frames
 	m_tovFrame = -100;    // HUD frame when the scaled overlay was last drawn
 	m_lastTovLog = -100000;
+	m_refill = 0;         // HUD frames since the item was last filled
 	m_ci = 0;
 	m_x = 0;
 	m_y = 0;
@@ -114,6 +115,18 @@ class TdsHud
 		}
 	}
 
+	// The game rebuilt its UI (back from a menu or another screen, or the resolution changed):
+	// overlay items made before may be gone, so make a new one.
+	function ResetOverlay()
+	{
+		Log("UI re-entered: remaking the scaled overlay (old item " + m_item + ")");
+		if (m_item >= 0)
+			DarkOverlay.DestroyTOverlayItem(m_item);
+		m_item = -1;
+		m_itemFrame = -1;
+		m_hrFailed = false;
+	}
+
 	// Called from the overlay handler's DrawTOverlay: the arc as a scaled transparent overlay item,
 	// filled from the high-resolution sheet and shown at its normal canvas size.
 	function DrawTOverlay()
@@ -151,8 +164,11 @@ class TdsHud
 			m_itemX = m_x;
 			m_itemY = m_y;
 		}
-		if (m_ci != m_itemFrame)
+		// refill when the heading changes, and about once a second anyway: the game can drop the
+		// item's contents (menus, screen changes)
+		if (m_ci != m_itemFrame || ++m_refill >= 60)
 		{
+			m_refill = 0;
 			if (!DarkOverlay.BeginTOverlayUpdate(m_item))
 			{
 				Log("BeginTOverlayUpdate failed");
@@ -217,6 +233,10 @@ function TdsHudAddTOverlayHandler()
 				base.DrawHUD();
 			}
 			m_lastSeen = ::g_TdsHud.m_frame;
+		}
+		function OnUIEnterMode()
+		{
+			::g_TdsHud.ResetOverlay();
 		}
 		function DrawTOverlay()
 		{
