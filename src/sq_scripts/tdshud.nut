@@ -11,11 +11,17 @@ const TDSHUD_DEBUG = 0;
 
 // frame sizes: must match tools/make_art.py (ARC_W, ARC_H, ACX, ACY)
 const TDSHUD_ARC_W = 138;
-const TDSHUD_ARC_H = 43;
+const TDSHUD_ARC_H = 48;
 const TDSHUD_ARC_FRAMES = 64;
 const TDSHUD_ARC_COLS = 8;
-const TDSHUD_ARC_CX = 69;        // ring centre inside a frame: goes on the stock gem's centre
-const TDSHUD_ARC_CY = 34;
+const TDSHUD_ARC_CX = 69;        // stock gem centre inside a frame (the ring's centre is 5 px above it)
+const TDSHUD_ARC_CY = 39;
+// High-resolution copy (intrface/tdshud_arc_hr.png, TDSHUD_ARC_HR times larger, 4 columns), drawn
+// as a scaled transparent overlay so it isn't upscaled with the HUD canvas. 0 = always use the
+// normal sheet.
+const TDSHUD_USE_HR = 1;
+const TDSHUD_ARC_HR = 3;
+const TDSHUD_ARC_HR_COLS = 4;
 // Stock gem centre on the canvas: horizontally centred, this many canvas px above the bottom.
 const TDSHUD_GEM_FROM_BOTTOM = 16;
 const TDSHUD_GEM_DX = 0;         // fine-tuning (canvas px) if the arc needs nudging onto the gem
@@ -31,6 +37,18 @@ class TdsHud
 {
 	m_name = "TdsHud";
 	m_arcBm = -1;
+	m_hrBm = -1;
+	m_item = -1;          // scaled overlay item
+	m_itemFrame = -1;     // arc frame currently drawn into it
+	m_itemX = -10000;
+	m_itemY = -10000;
+	m_hrFailed = false;
+	m_frame = 0;          // counts HUD frames
+	m_tovFrame = -100;    // HUD frame when the scaled overlay was last drawn
+	m_lastTovLog = -100000;
+	m_ci = 0;
+	m_x = 0;
+	m_y = 0;
 	m_lastLog = -100000;
 	m_iw = null;
 	m_ih = null;
@@ -75,6 +93,12 @@ class TdsHud
 		local ch = canvas.y.tointeger();
 		local x = cw / 2 + TDSHUD_GEM_DX - TDSHUD_ARC_CX;
 		local y = ch - TDSHUD_GEM_FROM_BOTTOM + TDSHUD_GEM_DY - TDSHUD_ARC_CY;
+		m_frame++;
+		m_ci = ci;
+		m_x = x;
+		m_y = y;
+		if (m_frame - m_tovFrame <= 2)
+			return;               // drawn sharp by DrawTOverlay
 		DarkOverlay.DrawSubBitmap(m_arcBm, x, y,
 			(ci % TDSHUD_ARC_COLS) * TDSHUD_ARC_W, (ci / TDSHUD_ARC_COLS) * TDSHUD_ARC_H,
 			TDSHUD_ARC_W, TDSHUD_ARC_H);
@@ -86,6 +110,70 @@ class TdsHud
 			{
 				m_lastLog = t;
 				Log("canvas " + cw + "x" + ch + ", arc at " + x + "," + y + ", frame " + ci + ", bearing " + bearing);
+			}
+		}
+	}
+
+	// Called from the overlay handler's DrawTOverlay: the arc as a scaled transparent overlay item,
+	// filled from the high-resolution sheet and shown at its normal canvas size.
+	function DrawTOverlay()
+	{
+		if (!TDSHUD_USE_HR || m_hrFailed || m_frame == 0)
+			return;
+		if (m_hrBm < 0)
+		{
+			m_hrBm = DarkOverlay.GetBitmap("tdshud_arc_hr");
+			if (m_hrBm < 0)
+			{
+				m_hrFailed = true;
+				Log("no high-res sheet");
+				return;
+			}
+		}
+		local W = TDSHUD_ARC_W * TDSHUD_ARC_HR;
+		local H = TDSHUD_ARC_H * TDSHUD_ARC_HR;
+		if (m_item < 0)
+		{
+			m_item = DarkOverlay.CreateTOverlayItem(m_x, m_y, W, H, 255, true);
+			Log("scaled overlay item " + m_item + " (" + W + "x" + H + " shown as " + TDSHUD_ARC_W + "x" + TDSHUD_ARC_H + ")");
+			if (m_item < 0)
+			{
+				m_hrFailed = true;
+				return;
+			}
+			DarkOverlay.UpdateTOverlaySize(m_item, TDSHUD_ARC_W, TDSHUD_ARC_H);
+			m_itemX = m_x;
+			m_itemY = m_y;
+		}
+		if (m_x != m_itemX || m_y != m_itemY)
+		{
+			DarkOverlay.UpdateTOverlayPosition(m_item, m_x, m_y);
+			m_itemX = m_x;
+			m_itemY = m_y;
+		}
+		if (m_ci != m_itemFrame)
+		{
+			if (!DarkOverlay.BeginTOverlayUpdate(m_item))
+			{
+				Log("BeginTOverlayUpdate failed");
+				m_hrFailed = true;
+				return;
+			}
+			DarkOverlay.FillTOverlay(0, 0);
+			DarkOverlay.DrawSubBitmap(m_hrBm, 0, 0,
+				(m_ci % TDSHUD_ARC_HR_COLS) * W, (m_ci / TDSHUD_ARC_HR_COLS) * H, W, H);
+			DarkOverlay.EndTOverlayUpdate();
+			m_itemFrame = m_ci;
+		}
+		DarkOverlay.DrawTOverlayItem(m_item);
+		m_tovFrame = m_frame;
+		if (TDSHUD_DEBUG)
+		{
+			local t = Engine.SimTime();
+			if (t - m_lastTovLog > 3000)
+			{
+				m_lastTovLog = t;
+				Log("scaled overlay drawn at " + m_x + "," + m_y + ", frame " + m_ci + ", hud frames " + m_frame);
 			}
 		}
 	}
@@ -102,6 +190,45 @@ class TdsHudOverlay extends IDarkOverlayHandler
 }
 
 g_TdsHud <- TdsHud();
+g_TdsHudTov <- null;
+
+// The Remaster's own overlay handler (ND.PlayerOverlay) doesn't pass DrawTOverlay on, so add a handler
+// that extends it: if the engine keeps only one handler per module, ours stands in for it and passes
+// its per-frame updates on (only when the core's own handler has stopped).
+function TdsHudAddTOverlayHandler()
+{
+	if (::g_TdsHudTov != null || !("PlayerOverlay" in ::ND))
+		return;
+	local C = class extends ::ND.PlayerOverlay
+	{
+		m_lastSeen = -1;
+		m_forward = false;
+		m_drawn = 0;
+		function DrawHUD()
+		{
+			// the core's handler normally advances g_TdsHud.m_frame; if it didn't since our last call,
+			// it isn't being called any more, so do its work
+			local f = ::g_TdsHud.m_frame;
+			if (m_forward || f == m_lastSeen)
+			{
+				if (!m_forward)
+					print("[TdsHud] core overlay handler replaced; forwarding its HUD updates");
+				m_forward = true;
+				base.DrawHUD();
+			}
+			m_lastSeen = ::g_TdsHud.m_frame;
+		}
+		function DrawTOverlay()
+		{
+			if (m_drawn++ == 0)
+				print("[TdsHud] DrawTOverlay is called");
+			::g_TdsHud.DrawTOverlay();
+		}
+	};
+	::g_TdsHudTov = C();
+	DarkOverlay.AddHandler(::g_TdsHudTov);
+	print("[TdsHud] added scaled-overlay handler");
+}
 g_TdsHudOverlay <- null;
 
 function TdsHudRegister()
@@ -113,6 +240,8 @@ function TdsHudRegister()
 			::ND.tdshud_registered <- true;
 			::ND.g_PlayerCore.AddHandler(::g_TdsHud);
 			print("[TdsHud] drawing through the player core");
+			if (TDSHUD_USE_HR)
+				TdsHudAddTOverlayHandler();
 		}
 	}
 	else if (::g_TdsHudOverlay == null)

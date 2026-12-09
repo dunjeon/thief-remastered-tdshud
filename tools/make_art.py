@@ -282,8 +282,11 @@ def make_compass_frames(grain, font_path):
 # Arc layout (v0.11): the game's own 3D gem stays where it is, and only the far half of a compass
 # ring is drawn over it, its ends coming down beside the gem. The game draws its gem UNDER the
 # script HUD, so the gem's box is left empty.
-ARC_W, ARC_H = 138, 43        # arc frame (output px)
-ACX, ACY = 69, 34             # ring centre inside the arc frame = stock gem centre on screen
+ARC_W, ARC_H = 138, 48        # arc frame (output px)
+ACX, ACY = 69, 39             # stock gem centre inside the arc frame (goes on the gem's centre on screen)
+ARC_HR = 3                    # scale of the high-resolution sheet
+ARC_RAISE = 5                 # ring centre sits this far above the gem centre, so the gem's top
+                              # corners don't cut into the band
 STOCK_GEM_W, STOCK_GEM_H = 70, 24   # stock gem on the canvas (UICRY bbox 1.31 x 0.44 units, ~53 px/unit)
 
 
@@ -291,7 +294,8 @@ def make_arc_frames(grain, font_path, headings=None, out_scale=1.0):
     """Far half of a compass ring over the stock gem: a copper band (outer lip, dark engraved
     track, inner lip) whose open middle wraps the gem's top, ends capped beside the gem."""
     w, h = s(ARC_W), s(ARC_H)
-    cx, cy = s(ACX), s(ACY)
+    cx, cy = s(ACX), s(ACY)          # gem centre
+    rcy = cy - s(ARC_RAISE)          # ring centre
     orx, ory = s(63), s(28)          # outer edge of the band
     irx, iry = s(45), s(15)          # inner edge: clears the gem's chamfered top corners
     lip_o, lip_i = s(2.6), s(1.6)    # copper lips (outer, inner)
@@ -301,7 +305,7 @@ def make_arc_frames(grain, font_path, headings=None, out_scale=1.0):
     small = ImageFont.truetype(font_path, int(s(9)))
 
     def ell(rx, ry):
-        return lambda d: d.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=255)
+        return lambda d: d.ellipse((cx - rx, rcy - ry, cx + rx, rcy + ry), fill=255)
 
     def above_cut(m):
         cutm = mask(w, h, lambda d: d.rectangle((0, 0, w, cut_y), fill=255))
@@ -353,7 +357,7 @@ def make_arc_frames(grain, font_path, headings=None, out_scale=1.0):
             vis = min(1.0, max(0.0, (ca + 0.28) / 0.22))   # full strength down to the arc's ends
             if vis <= 0.0:
                 continue
-            x, y = cx + trx * sa, cy - try_ * ca
+            x, y = cx + trx * sa, rcy - try_ * ca
             shadeval = 0.55 + 0.45 * (ca + 1) / 2  # brightest straight ahead
             if deg in names:
                 fnt = big if (ca > -0.1 or deg == 0) else small
@@ -382,7 +386,7 @@ def make_arc_frames(grain, font_path, headings=None, out_scale=1.0):
         marks.putalpha(ImageChops.multiply(marks.getchannel('A'), widen))
         fr.alpha_composite(marks)
         # pointer: a small copper jewel above the outer rim, pointing down at the heading
-        top = cy - ory
+        top = rcy - ory
         jew = [(cx, top + s(2.6)), (cx - s(4.2), top - s(5.4)), (cx + s(4.2), top - s(5.4))]
         fr = layer_draw(fr, lambda d: d.polygon(jew, fill=ramp(215) + (255,), outline=OUTLINE))
         # lit left face of the pointer (a plain bevel, so it doesn't read as a 'T')
@@ -478,6 +482,9 @@ def main():
 
     arcs = make_arc_frames(grain, font_path)
     sheet(arcs, 8).save(f'{ROOT}/src/intrface/tdshud_arc.png')
+    # high-resolution sheet (ARC_HR x, 4 columns) for the scaled overlay, so the arc stays sharp
+    # after the game stretches its 853x480 HUD canvas to the screen
+    sheet(make_arc_frames(grain, font_path, None, ARC_HR), 4).save(f'{ROOT}/src/intrface/tdshud_arc_hr.png')
 
     # previews (Workshop / Mods menu art): the arc over the stock gem's own art at 4 light levels,
     # rendered at high resolution, transparent background
