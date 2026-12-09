@@ -1,6 +1,6 @@
 {
 	"title": "TDS HUD - Light Gem Compass",
 	"author": "Athlon-x64",
-	"version": "0.9",
+	"version": "0.10",
 	"description": "Deadly Shadows-style HUD: the light gem sits inside a turning compass ring at the bottom of the screen. Must load BEFORE thiefee: put kpf:/mods/tdshud at the start of mod_path in cam_mod.ini. Seeing it twice in Extras > Mods? The entry under Available Mods is your Steam subscription; the game can't load Workshop mods yet, so leave that one alone. The ticked one under Installed Mods is the one that runs."
 }

@@ -78,6 +78,9 @@ except the converted gem models.
 - v0.9 (2026-12-07): north fixed: TDSHUD_NORTH_FACING 90 -> 180 (world -X), matching the stock compass red point (was 90 degrees off). Verified in game against the stock compass (straight ahead and 90 degrees turned).
 - 2026-12-07: v0.9 uploaded to the Workshop; description now says the compass is verified. Fan mission
   Compass Offsets checked (all 0), `tools/compass_offset.py` added.
+- v0.10 (2026-12-09): light gem no longer jitters between brightness levels. `make_art.py` cut the
+  stock gem atlas at a 98.2 px row pitch; the real pitch is 98 px, so frames drifted 0-2 texture px
+  (up to ~0.85 px on screen). Reported by a Workshop user; checked in game.
 
 ## License
 MIT, see [LICENSE](LICENSE). This covers the scripts and tools.
